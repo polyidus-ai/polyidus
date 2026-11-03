@@ -56,8 +56,7 @@ These are starting points and will be revised after the first benchmark run.
 
 ## Documentation
 
-- [Overview](docs/polyidus-overview.md): problem, solution, scope, architecture, safety model.
-- [Proposed project structure](docs/polyidus-project-structure.md): repository layout and conventions.
+TBD
 
 ## Contributing
 
