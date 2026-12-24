@@ -1,0 +1,179 @@
+{
+  "schema_version": "1",
+  "run_id": "churn-evidently-2027-01-12",
+  "system": "churn",
+  "tool": "evidently",
+  "tool_version": "0.7.23",
+  "finished_at": "2027-01-12T02:04:00Z",
+  "current": {
+    "start": "2027-01-05T00:00:00Z",
+    "end": "2027-01-12T00:00:00Z",
+    "rows": 59500
+  },
+  "reference": {
+    "start": "2026-12-08T00:00:00Z",
+    "end": "2027-01-05T00:00:00Z",
+    "rows": 238000
+  },
+  "result": {
+    "metrics": [
+      {
+        "id": "15e89f895b482f9b84ba7274ed18a106",
+        "metric_name": "DriftedColumnsCount(drift_share=0.5)",
+        "config": {
+          "type": "evidently:metric_v2:DriftedColumnsCount",
+          "drift_share": 0.5
+        },
+        "value": {
+          "count": 1.0,
+          "share": 0.3333333333333333
+        }
+      },
+      {
+        "id": "ad35a341ccc593cef789c2fada5ab9fd",
+        "metric_name": "ValueDrift(column=minutes_watched,method=Wasserstein distance (normed),threshold=0.1)",
+        "config": {
+          "type": "evidently:metric_v2:ValueDrift",
+          "column": "minutes_watched",
+          "method": "Wasserstein distance (normed)",
+          "threshold": 0.1
+        },
+        "value": 80.73644840516054
+      },
+      {
+        "id": "d4abf42616b5c2287ceeec81dcd49bb7",
+        "metric_name": "ValueDrift(column=sessions,method=Wasserstein distance (normed),threshold=0.1)",
+        "config": {
+          "type": "evidently:metric_v2:ValueDrift",
+          "column": "sessions",
+          "method": "Wasserstein distance (normed)",
+          "threshold": 0.1
+        },
+        "value": 0.04461483984962577
+      },
+      {
+        "id": "edb01b8afece1ba222c390371b87fc0c",
+        "metric_name": "ValueDrift(column=device,method=Jensen-Shannon distance,threshold=0.1)",
+        "config": {
+          "type": "evidently:metric_v2:ValueDrift",
+          "column": "device",
+          "method": "Jensen-Shannon distance",
+          "threshold": 0.1
+        },
+        "value": 0.007668906105033362
+      }
+    ],
+    "tests": [
+      {
+        "id": "lt",
+        "name": "Share of Drifted Columns: Less 0.500",
+        "description": "Share of Drifted Columns: Actual value 0.333 < 0.500",
+        "metric_config": {
+          "metric_id": "15e89f895b482f9b84ba7274ed18a106",
+          "params": {
+            "type": "evidently:metric_v2:DriftedColumnsCount",
+            "drift_share": 0.5
+          }
+        },
+        "test_config": {
+          "type": "evidently:test_v2:LessThanMetricTest",
+          "is_critical": true,
+          "alias": null,
+          "label_filters": null,
+          "threshold": 0.5
+        },
+        "status": "SUCCESS",
+        "bound_test": {
+          "type": "evidently:bound_test:CountBoundTest",
+          "test": {
+            "type": "evidently:test_v2:LessThanMetricTest",
+            "is_critical": true,
+            "alias": null,
+            "label_filters": null,
+            "threshold": 0.5
+          },
+          "metric_fingerprint": "15e89f895b482f9b84ba7274ed18a106",
+          "is_count": false
+        }
+      },
+      {
+        "id": "drift",
+        "name": "Value Drift for column minutes_watched",
+        "description": "Drift score is 80.74. The drift detection method is Wasserstein distance (normed). The drift threshold is 0.10.",
+        "metric_config": {
+          "metric_id": "ad35a341ccc593cef789c2fada5ab9fd",
+          "params": {
+            "type": "evidently:metric_v2:ValueDrift",
+            "column": "minutes_watched",
+            "method": "Wasserstein distance (normed)",
+            "threshold": 0.1
+          }
+        },
+        "test_config": {},
+        "status": "FAIL",
+        "bound_test": {
+          "type": "evidently:bound_test:ValueDriftBoundTest",
+          "test": {
+            "type": "evidently:test_v2:ValueDriftTest",
+            "is_critical": true,
+            "alias": null,
+            "label_filters": null
+          },
+          "metric_fingerprint": "ad35a341ccc593cef789c2fada5ab9fd"
+        }
+      },
+      {
+        "id": "drift",
+        "name": "Value Drift for column sessions",
+        "description": "Drift score is 0.04. The drift detection method is Wasserstein distance (normed). The drift threshold is 0.10.",
+        "metric_config": {
+          "metric_id": "d4abf42616b5c2287ceeec81dcd49bb7",
+          "params": {
+            "type": "evidently:metric_v2:ValueDrift",
+            "column": "sessions",
+            "method": "Wasserstein distance (normed)",
+            "threshold": 0.1
+          }
+        },
+        "test_config": {},
+        "status": "SUCCESS",
+        "bound_test": {
+          "type": "evidently:bound_test:ValueDriftBoundTest",
+          "test": {
+            "type": "evidently:test_v2:ValueDriftTest",
+            "is_critical": true,
+            "alias": null,
+            "label_filters": null
+          },
+          "metric_fingerprint": "d4abf42616b5c2287ceeec81dcd49bb7"
+        }
+      },
+      {
+        "id": "drift",
+        "name": "Value Drift for column device",
+        "description": "Drift score is 0.01. The drift detection method is Jensen-Shannon distance. The drift threshold is 0.10.",
+        "metric_config": {
+          "metric_id": "edb01b8afece1ba222c390371b87fc0c",
+          "params": {
+            "type": "evidently:metric_v2:ValueDrift",
+            "column": "device",
+            "method": "Jensen-Shannon distance",
+            "threshold": 0.1
+          }
+        },
+        "test_config": {},
+        "status": "SUCCESS",
+        "bound_test": {
+          "type": "evidently:bound_test:ValueDriftBoundTest",
+          "test": {
+            "type": "evidently:test_v2:ValueDriftTest",
+            "is_critical": true,
+            "alias": null,
+            "label_filters": null
+          },
+          "metric_fingerprint": "edb01b8afece1ba222c390371b87fc0c"
+        }
+      }
+    ]
+  }
+}

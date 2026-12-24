@@ -1,0 +1,64 @@
+{
+  "metrics": [
+    {
+      "id": "c311125133b3bdbcc971a5b170cfc710",
+      "metric_name": "ValueDrift(column=minutes_watched,method=Wasserstein distance (normed),threshold=0.1)",
+      "config": {
+        "type": "evidently:metric_v2:ValueDrift",
+        "tests": [
+          {
+            "type": "evidently:test_v2:LessThanMetricTest",
+            "is_critical": false,
+            "threshold": 0.1
+          }
+        ],
+        "column": "minutes_watched",
+        "method": "Wasserstein distance (normed)",
+        "threshold": 0.1
+      },
+      "value": 80.73644840516054
+    }
+  ],
+  "tests": [
+    {
+      "id": "lt",
+      "name": "Value drift for minutes_watched: Less 0.100",
+      "description": "Value drift for minutes_watched: Actual value 80.736 >= 0.100",
+      "metric_config": {
+        "metric_id": "c311125133b3bdbcc971a5b170cfc710",
+        "params": {
+          "type": "evidently:metric_v2:ValueDrift",
+          "tests": [
+            {
+              "type": "evidently:test_v2:LessThanMetricTest",
+              "is_critical": false,
+              "threshold": 0.1
+            }
+          ],
+          "column": "minutes_watched",
+          "method": "Wasserstein distance (normed)",
+          "threshold": 0.1
+        }
+      },
+      "test_config": {
+        "type": "evidently:test_v2:LessThanMetricTest",
+        "is_critical": false,
+        "alias": null,
+        "label_filters": null,
+        "threshold": 0.1
+      },
+      "status": "WARNING",
+      "bound_test": {
+        "type": "evidently:bound_test:SingleValueBoundTest",
+        "test": {
+          "type": "evidently:test_v2:LessThanMetricTest",
+          "is_critical": false,
+          "alias": null,
+          "label_filters": null,
+          "threshold": 0.1
+        },
+        "metric_fingerprint": "c311125133b3bdbcc971a5b170cfc710"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Local testing only. Set the token before starting the server.
+submitters:
+  churn-drift-job:
+    token: "env:POLYIDUS_CHURN_TOKEN"
+    systems: [churn]
+
+systems:
+  churn: {}
+  fraud: {} # the token above may not submit for this one

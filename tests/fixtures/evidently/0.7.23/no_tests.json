@@ -1,0 +1,50 @@
+{
+  "metrics": [
+    {
+      "id": "15e89f895b482f9b84ba7274ed18a106",
+      "metric_name": "DriftedColumnsCount(drift_share=0.5)",
+      "config": {
+        "type": "evidently:metric_v2:DriftedColumnsCount",
+        "drift_share": 0.5
+      },
+      "value": {
+        "count": 1.0,
+        "share": 0.3333333333333333
+      }
+    },
+    {
+      "id": "ad35a341ccc593cef789c2fada5ab9fd",
+      "metric_name": "ValueDrift(column=minutes_watched,method=Wasserstein distance (normed),threshold=0.1)",
+      "config": {
+        "type": "evidently:metric_v2:ValueDrift",
+        "column": "minutes_watched",
+        "method": "Wasserstein distance (normed)",
+        "threshold": 0.1
+      },
+      "value": 80.73644840516054
+    },
+    {
+      "id": "d4abf42616b5c2287ceeec81dcd49bb7",
+      "metric_name": "ValueDrift(column=sessions,method=Wasserstein distance (normed),threshold=0.1)",
+      "config": {
+        "type": "evidently:metric_v2:ValueDrift",
+        "column": "sessions",
+        "method": "Wasserstein distance (normed)",
+        "threshold": 0.1
+      },
+      "value": 0.04461483984962577
+    },
+    {
+      "id": "edb01b8afece1ba222c390371b87fc0c",
+      "metric_name": "ValueDrift(column=device,method=Jensen-Shannon distance,threshold=0.1)",
+      "config": {
+        "type": "evidently:metric_v2:ValueDrift",
+        "column": "device",
+        "method": "Jensen-Shannon distance",
+        "threshold": 0.1
+      },
+      "value": 0.007668906105033362
+    }
+  ],
+  "tests": []
+}
