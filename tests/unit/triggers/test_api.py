@@ -6,20 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from polyidus.config import Config
-from polyidus.core.drift import DriftRun
+from polyidus.store.sqlite import SqliteStore, StoreUnavailable
 from polyidus.triggers.api import MAX_BODY_BYTES, create_app
+from polyidus.triggers.schemas import DriftRunRequest
+from polyidus.triggers.service import DriftRunService
 
 FIXTURES = Path(__file__).parents[2] / "fixtures" / "evidently" / "0.7.23"
 AUTH = {"Authorization": "Bearer churn-token"}
 URL = "/v1/drift-runs"
-
-
-class FakeHandler:
-    def __init__(self):
-        self.runs: list[DriftRun] = []
-
-    def handle(self, run: DriftRun) -> None:
-        self.runs.append(run)
 
 
 def config(**submitter) -> Config:
@@ -35,13 +29,18 @@ def token(monkeypatch):
 
 
 @pytest.fixture
-def handler() -> FakeHandler:
-    return FakeHandler()
+def store(tmp_path) -> SqliteStore:
+    return SqliteStore(tmp_path / "test.db")
 
 
 @pytest.fixture
-def client(handler) -> TestClient:
-    return TestClient(create_app(config(), handler))
+def client(store) -> TestClient:
+    return TestClient(create_app(config(), DriftRunService(store, config())))
+
+
+def nothing_saved(store: SqliteStore) -> bool:
+    with store.transaction() as tx:
+        return tx.newest_period_end("churn") is None and tx.newest_period_end("fraud") is None
 
 
 def body(**overrides) -> dict:
@@ -58,15 +57,47 @@ def body(**overrides) -> dict:
     }
 
 
-def test_custom_run(client, handler):
+def test_custom_run(client):
     r = client.post(URL, json=body(), headers=AUTH)
     assert r.status_code == 202
-    assert r.json()["run_id"] == "r1"
-    assert r.json()["features"][0]["outcome"] == "drifted"
-    [run] = handler.runs
-    assert run.system == "churn"
-    assert run.finished_at == datetime(2027, 1, 12, 2, 4, tzinfo=UTC)
-    assert run.finished_at.tzinfo is UTC
+    assert r.json() == {
+        "run_id": "r1",
+        "revision": 1,
+        "decision": "investigating",
+        "features": [
+            {
+                "feature": "minutes_watched",
+                "outcome": "drifted",
+                "method": None,
+                "score": None,
+                "threshold": None,
+                "incident_id": 1,
+            }
+        ],
+    }
+
+
+def test_exact_retry_returns_200_and_the_original_answer(client):
+    first = client.post(URL, json=body(), headers=AUTH)
+    retry = client.post(URL, json=dict(reversed(body().items())), headers=AUTH)
+    assert (first.status_code, retry.status_code) == (202, 200)
+    assert retry.json() == first.json()
+
+
+def test_503_when_the_database_fails(client, store, monkeypatch):
+    def fail():
+        raise StoreUnavailable("disk details")
+
+    monkeypatch.setattr(store, "transaction", fail)
+    r = client.post(URL, json=body(), headers=AUTH)
+    assert r.status_code == 503
+    assert "disk details" not in r.text
+
+
+def test_times_are_converted_to_utc():
+    req = DriftRunRequest.model_validate(body())
+    assert req.finished_at == datetime(2027, 1, 12, 2, 4, tzinfo=UTC)
+    assert req.finished_at.tzinfo is UTC
 
 
 def test_evidently_run(client):
@@ -82,29 +113,29 @@ def test_evidently_run(client):
     "headers",
     [{}, {"Authorization": "Bearer wrong"}, {"Authorization": "Basic churn-token"}],
 )
-def test_401(client, handler, headers):
+def test_401(client, store, headers):
     # Also with an invalid body: a stranger learns nothing about the format.
     for request in (body(), {}):
         r = client.post(URL, json=request, headers=headers)
         assert r.status_code == 401
         assert r.headers["WWW-Authenticate"] == "Bearer"
-    assert handler.runs == []
+    assert nothing_saved(store)
 
 
-def test_403_does_not_reveal_which_systems_exist(client, handler):
+def test_403_does_not_reveal_which_systems_exist(client, store):
     existing = client.post(URL, json=body(system="fraud"), headers=AUTH)
     unknown = client.post(URL, json=body(system="nope"), headers=AUTH)
     assert existing.status_code == unknown.status_code == 403
     assert existing.json() == unknown.json()
-    assert handler.runs == []
+    assert nothing_saved(store)
 
 
 @pytest.mark.parametrize("chunked", [False, True])
-def test_413(client, handler, chunked):
+def test_413(client, store, chunked):
     data = b"x" * (MAX_BODY_BYTES + 1)
     content = iter([data[:1000], data[1000:]]) if chunked else data
     assert client.post(URL, content=content, headers=AUTH).status_code == 413
-    assert handler.runs == []
+    assert nothing_saved(store)
 
 
 @pytest.mark.parametrize(
@@ -126,11 +157,11 @@ def test_413(client, handler, chunked):
         ({"tool": "evidently", "result": {}}, "tool_version"),
     ],
 )
-def test_422_names_the_field(client, handler, overrides, path):
+def test_422_names_the_field(client, store, overrides, path):
     r = client.post(URL, json=body(**overrides), headers=AUTH)
     assert r.status_code == 422
     assert [e["path"] for e in r.json()["errors"]] == [path]
-    assert handler.runs == []
+    assert nothing_saved(store)
 
 
 def test_422_for_malformed_json(client):

@@ -1,10 +1,12 @@
 """Request and response bodies of the drift-run endpoint (LLD section 10.2)."""
 
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
-from polyidus.core.drift import DataWindow, DriftRun, FeatureDrift, Tool, UtcDatetime
+from polyidus.core.drift import DataWindow, FeatureDrift, Tool, UtcDatetime
+from polyidus.core.incident import Decision
 
 
 class DriftRunRequest(BaseModel):
@@ -22,13 +24,34 @@ class DriftRunRequest(BaseModel):
     result: dict[str, Any]  # its shape depends on the tool; the parser checks it
 
 
+class FeatureResult(FeatureDrift):
+    incident_id: int | None = None
+
+
 class DriftRunResponse(BaseModel):
     run_id: str
-    features: list[FeatureDrift]
+    revision: int
+    decision: Decision
+    features: list[FeatureResult]
 
     @classmethod
-    def of(cls, run: DriftRun) -> Self:
-        return cls(run_id=run.run_id, features=run.features)
+    def of(
+        cls,
+        run_id: str,
+        revision: int,
+        decision: Decision,
+        features: Sequence[FeatureDrift],
+        incidents: Mapping[str, int],
+    ) -> Self:
+        return cls(
+            run_id=run_id,
+            revision=revision,
+            decision=decision,
+            features=[
+                FeatureResult(**f.model_dump(), incident_id=incidents.get(f.feature))
+                for f in features
+            ],
+        )
 
 
 class ErrorDetail(BaseModel):

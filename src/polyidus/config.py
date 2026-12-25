@@ -39,12 +39,15 @@ class SubmitterConfig(BaseModel):
 
 
 class SystemConfig(BaseModel):
-    """Only the name is used so far; resources and drift_features come later."""
+    """Other keys, such as resources, are ignored until they are built."""
+
+    drift_features: tuple[str, ...] = ()  # what every drift run should contain
 
 
 class Config(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
+    database: Path = Path("polyidus.db")
     submitters: dict[str, SubmitterConfig] = Field(min_length=1)
     systems: dict[str, SystemConfig] = Field(min_length=1)
 

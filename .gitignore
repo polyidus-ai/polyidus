@@ -225,3 +225,6 @@ docs/
 # Claude specific files
 .claude/
 CLAUDE.md
+
+# Local Polyidus database
+polyidus.db*

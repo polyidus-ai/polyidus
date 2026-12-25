@@ -9,7 +9,8 @@
   "result": {
     "features": [
       { "feature": "minutes_watched", "drifted": true, "method": "psi", "score": 4.1, "threshold": 0.2 },
-      { "feature": "sessions_last_7d", "drifted": false }
+      { "feature": "sessions", "drifted": false },
+      { "feature": "device", "drifted": false }
     ]
   }
 }
