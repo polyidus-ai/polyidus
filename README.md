@@ -12,7 +12,7 @@ The name comes from Greek myth. Polyidus was the seer who found the lost prince 
 
 ML systems fail differently from ordinary software. A broken model usually keeps returning normal responses at normal latency while its predictions get worse, and the cause is almost always upstream: drifting features, a skipped pipeline run, a schema change, training-serving skew, a bad model promotion, a RAG index rebuilt with a different embedding model.
 
-The evidence is scattered across Airflow, MLflow, Prometheus, Elasticsearch, Evidently, Great Expectations, CI, and Langfuse. Most of the time to resolution goes into that manual investigation, not the fix. Existing ML monitoring tools detect that something shifted but don't explain why, and general-purpose AI SRE agents don't understand model versions, feature distributions, or training-data lineage.
+The evidence is scattered across Airflow, MLflow, Prometheus, Loki, Evidently, Great Expectations, CI, and Langfuse. Most of the time to resolution goes into that manual investigation, not the fix. Existing ML monitoring tools detect that something shifted but don't explain why, and general-purpose AI SRE agents don't understand model versions, feature distributions, or training-data lineage.
 
 ## How it works
 

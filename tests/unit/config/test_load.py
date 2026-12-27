@@ -142,9 +142,11 @@ def test_l10_excluded_files_do_not_change_the_fingerprint(fraud):
 
 
 def test_line_endings_do_not_change_the_fingerprint(fraud):
-    before = fraud.load().config.fingerprint
     path = fraud.path / CURRENCY
-    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    text = path.read_bytes().replace(b"\r\n", b"\n")
+    path.write_bytes(text)
+    before = fraud.load().config.fingerprint
+    path.write_bytes(text.replace(b"\n", b"\r\n"))
     assert fraud.load().config.fingerprint == before
 
 
