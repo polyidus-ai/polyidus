@@ -3,9 +3,9 @@
 import hashlib
 import json
 import logging
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from polyidus.config import Config
 from polyidus.store.sqlite import SqliteStore
 
 from .decision import Plan, decide, is_outdated
@@ -22,13 +22,14 @@ class SubmitResult:
 
 
 class DriftRunService:
-    def __init__(self, store: SqliteStore, config: Config):
+    def __init__(self, store: SqliteStore, expected_features: Mapping[str, Iterable[str]]):
+        """``expected_features`` is what every drift run should contain, by system."""
         self._store = store
-        self._systems = config.systems
+        self._expected = expected_features
 
     def submit(self, req: DriftRunRequest) -> SubmitResult:
         # Outside the transaction, so the database is locked only briefly.
-        run = to_drift_run(req, expected=self._systems[req.system].drift_features)
+        run = to_drift_run(req, expected=self._expected[req.system])
         request = _canonical_json(req)
         content_hash = hashlib.sha256(request.encode()).hexdigest()
 

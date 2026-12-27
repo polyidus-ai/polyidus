@@ -1,12 +1,13 @@
 # Local testing only. Set the token before starting the server.
-database: polyidus.db # created on first start, in the folder you run from
+version: 1
+database: polyidus.db # created on first start, beside this file
+
+paths:
+  connections: connections.yaml
+  pipelines: [pipeline.yaml]
+  systems: [systems.yaml]
 
 submitters:
   churn-drift-job:
     token: "env:POLYIDUS_CHURN_TOKEN"
-    systems: [churn]
-
-systems:
-  churn:
-    drift_features: [minutes_watched, sessions, device]
-  fraud: {} # the token above may not submit for this one
+    systems: [churn] # this token may not submit for fraud

@@ -1,6 +1,7 @@
 """POST /v1/drift-runs. The only file that chooses HTTP status codes."""
 
 import logging
+from collections.abc import Mapping
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Request, Response
@@ -9,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from polyidus.config import Config
+from polyidus.config.models import SubmitterConfig
 from polyidus.store.sqlite import StoreUnavailable
 
 from .auth import Authenticator, Forbidden, Submitter, Unauthorized
@@ -32,10 +33,10 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-def create_app(config: Config, service: DriftRunService) -> FastAPI:
+def create_app(submitters: Mapping[str, SubmitterConfig], service: DriftRunService) -> FastAPI:
     app = FastAPI(title="Polyidus")
     app.add_middleware(BodyLimit, max_bytes=MAX_BODY_BYTES)
-    authenticator = Authenticator(config)
+    authenticator = Authenticator(submitters)
 
     def current_submitter(
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],

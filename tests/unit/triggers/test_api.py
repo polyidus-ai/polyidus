@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from polyidus.config import Config
+from polyidus.config.models import SubmitterConfig
 from polyidus.store.sqlite import SqliteStore, StoreUnavailable
 from polyidus.triggers.api import MAX_BODY_BYTES, create_app
 from polyidus.triggers.schemas import DriftRunRequest
@@ -16,11 +16,10 @@ AUTH = {"Authorization": "Bearer churn-token"}
 URL = "/v1/drift-runs"
 
 
-def config(**submitter) -> Config:
-    job = {"token": "env:CHURN_TOKEN", "systems": ["churn"], **submitter}
-    return Config.model_validate(
-        {"submitters": {"job": job}, "systems": {"churn": {}, "fraud": {}}}
-    )
+SUBMITTERS = {
+    "job": SubmitterConfig.model_validate({"token": "env:CHURN_TOKEN", "systems": ["churn"]})
+}
+EXPECTED = {"churn": (), "fraud": ()}
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +34,7 @@ def store(tmp_path) -> SqliteStore:
 
 @pytest.fixture
 def client(store) -> TestClient:
-    return TestClient(create_app(config(), DriftRunService(store, config())))
+    return TestClient(create_app(SUBMITTERS, DriftRunService(store, EXPECTED)))
 
 
 def nothing_saved(store: SqliteStore) -> bool:
@@ -172,20 +171,3 @@ def test_422_for_malformed_json(client):
 def test_errors_do_not_echo_values(client):
     r = client.post(URL, json=body(tool="private-value"), headers=AUTH)
     assert "private-value" not in r.text
-
-
-def test_config_rejects_a_literal_secret_without_repeating_it():
-    with pytest.raises(ValueError) as e:
-        config(token="s3cret-value")
-    assert "s3cret-value" not in str(e.value)
-
-
-def test_config_rejects_an_unset_secret(monkeypatch):
-    monkeypatch.delenv("CHURN_TOKEN")
-    with pytest.raises(ValueError, match="missing or empty"):
-        config()
-
-
-def test_config_rejects_an_unknown_system():
-    with pytest.raises(ValueError, match="unknown systems"):
-        config(systems=["chrun"])

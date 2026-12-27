@@ -1,0 +1,13 @@
+version: 1
+datasets:
+  sessions: { external: true }
+  churn-features: {}
+  payments: { external: true }
+  fraud-features: {}
+processes:
+  build-churn-features:
+    reads: [sessions]
+    writes: [churn-features]
+  build-fraud-features:
+    reads: [payments]
+    writes: [fraud-features]

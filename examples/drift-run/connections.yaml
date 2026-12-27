@@ -1,0 +1,3 @@
+# Nothing is connected in this example. See ../fraud-config for real connections.
+version: 1
+connections: {}

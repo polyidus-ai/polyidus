@@ -1,0 +1,57 @@
+version: 1
+connections:
+  payments-db:
+    tool: postgres
+    host: payments-db.internal
+    database: payments
+    auth: { method: password, user: polyidus_ro, secret: "file:/secrets/payments-db" }
+    allow:
+      - public.transactions.amount
+      - public.transactions.currency
+      - public.transactions.created_at
+  warehouse:
+    tool: postgres
+    host: warehouse.internal
+    database: analytics
+    auth: { method: password, user: polyidus_ro, secret: "file:/secrets/warehouse" }
+    allow:
+      - raw.transactions.amount
+      - raw.transactions.currency
+      - raw.transactions.created_at
+      - "raw.exchange_rates.*"
+      - clean.transactions.amount_usd
+      - clean.transactions.created_at
+      - "features.*"
+  kafka:
+    tool: kafka
+    host: kafka.internal:9092
+    auth: { method: password, user: polyidus_ro, secret: "env:KAFKA_PASSWORD" }
+    allow: [payments.transactions]
+  redis:
+    tool: redis
+    host: redis.internal:6379
+    auth: { method: password, user: polyidus_ro, secret: "env:REDIS_PASSWORD" }
+    allow: ["user_features:"]
+  airflow:
+    tool: airflow
+    url: https://airflow.internal
+    auth: { method: password, user: polyidus_ro, secret: "env:AIRFLOW_PASSWORD" }
+    allow: [land_events, convert_currency, build_features, materialize]
+    allow_logs: [build_features]
+  github:
+    tool: github
+    auth: { method: token, secret: "env:GITHUB_TOKEN" }
+    allow: [acme/payments, acme/pipelines, acme/features]
+  loki:
+    tool: loki
+    url: https://loki.internal
+    auth: { method: token, secret: "env:LOKI_TOKEN" }
+    allow:
+      - { app: payments }
+      - { app: debezium }
+      - { app: convert-currency }
+      - { app: stream-features }
+  slack:
+    tool: slack
+    auth: { method: token, secret: "env:SLACK_TOKEN" }
+    allow: ["#fraud-alerts"]
