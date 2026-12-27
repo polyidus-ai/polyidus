@@ -1,8 +1,7 @@
 # Polyidus Configuration Specification
 
-**Status:** format agreed 2026-12-26, version 1. `polyidus validate` and
-`polyidus serve` use it. `graph`, `trace`, `doctor`, and all connectors are not
-built yet.
+**Status:** format agreed 2026-12-26, version 1. `validate`, `graph`,
+`trace`, and `serve` are built. `doctor` and all connectors are not.
 
 This document defines the files that describe a feature pipeline to Polyidus,
 from data sources to online and offline feature stores. Polyidus uses them to
@@ -699,8 +698,8 @@ Changes take effect after a restart.
 
 | Command | Purpose |
 |---|---|
-| `polyidus graph` | Draw the map |
-| `polyidus trace SYSTEM FEATURE` | Show the path tracing would follow, without reading data |
+| `polyidus graph` | Draw the map, or what leads to one model with `--system`. `--output FILE` saves it |
+| `polyidus trace SYSTEM FEATURE` | Show the path tracing would follow, without reading data. `--details` shows evidence and gaps; `--output FILE` saves a diagram |
 | `polyidus doctor` | Test real connections, permissions, tables, and columns |
 
 A JSON Schema will be generated from the same models that load the files. Editors

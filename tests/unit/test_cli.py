@@ -1,7 +1,9 @@
 """The commands, as a user runs them."""
 
 import ast
+import io
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -100,3 +102,98 @@ def test_m06_core_does_not_depend_on_other_packages():
             names += [a.name for a in node.names] if isinstance(node, ast.Import) else []
             others = [n for n in names if n.startswith("polyidus") and ".core" not in n]
             assert not others, f"{file.name} imports {others}"
+
+
+# --- graph and trace ---
+
+
+def test_trace_shows_the_route(folder, capsys):
+    assert cli.main(["trace", "fraud", "txn_count_1h"]) == 0
+    out, err = capsys.readouterr()
+    assert out == (
+        "txn_count_1h\n\n"
+        "user-features-online.txn_count_1h            made by stream-features\n"
+        "└─ txn-events.user_id               1 hour   made by cdc\n"
+        "   └─ transactions (any column)     1 hour   made by payments-service\n"
+    )
+    assert err == ""
+
+
+def test_trace_details(folder, capsys):
+    assert cli.main(["trace", "fraud", "avg_amt", "--details"]) == 0
+    out = capsys.readouterr().out
+    assert "made by build-features [runs, changes, logs]\n" in out
+    assert "every input is followed: land-events, cdc.\n" in out
+
+
+def test_trace_to_a_file(folder, capsys):
+    assert cli.main(["trace", "fraud", "avg_amt", "--output", "route.mmd"]) == 0
+    assert capsys.readouterr().out == ""
+    assert '-->|"30 days"|' in (folder / "route.mmd").read_text(encoding="utf-8")
+
+
+def test_trace_on_a_console_without_tree_characters(folder, monkeypatch):
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    assert cli.main(["trace", "fraud", "txn_count_1h"]) == 0
+    sys.stdout.flush()
+    assert b"`- txn-events.user_id" in raw.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("system", "feature", "message"),
+    [
+        ("frau", "avg_amt", 'Unknown system "frau". Did you mean "fraud"?'),
+        ("zzz", "avg_amt", 'Unknown system "zzz". The systems are: fraud.'),
+        (
+            "fraud",
+            "avg_amount_30d",
+            'Unknown feature "avg_amount_30d" of "fraud". The drift tool calls this "avg_amt".',
+        ),
+        ("fraud", "avg_am", 'Unknown feature "avg_am" of "fraud". Did you mean "avg_amt"?'),
+        (
+            "fraud",
+            "xyz",
+            'Unknown feature "xyz" of "fraud". Its features are: avg_amt, txn_count_1h.',
+        ),
+    ],
+)
+def test_t08_trace_explains_an_unknown_name(folder, capsys, system, feature, message):
+    assert cli.main(["trace", system, feature]) == 1
+    out, err = capsys.readouterr()
+    assert (out, err) == ("", f"{message}\n")
+
+
+def test_t09_graph_contains_only_names(folder, capsys):
+    assert cli.main(["graph"]) == 0
+    out = capsys.readouterr().out
+    assert out.count('["') + out.count('("') == 15
+    for private in ("internal", "clean.transactions", "polyidus_ro", "SECRET", "TOKEN", "acme"):
+        assert private not in out
+
+
+def test_graph_of_one_model_to_a_file(folder, capsys):
+    assert cli.main(["graph", "--system", "fraud", "--output", "map é.mmd"]) == 0
+    assert capsys.readouterr().out == ""
+    data = (folder / "map é.mmd").read_bytes()
+    assert data.startswith(b"flowchart LR\n") and b"\r" not in data
+
+
+def test_graph_of_an_unknown_model(folder, capsys):
+    assert cli.main(["graph", "--system", "frau", "--output", "x.mmd"]) == 1
+    assert 'Did you mean "fraud"?' in capsys.readouterr().err
+    assert not (folder / "x.mmd").exists()
+
+
+def test_graph_that_cannot_be_written(folder, capsys):
+    assert cli.main(["graph", "--output", "absent/x.mmd"]) == 1
+    assert "cannot write" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", [["graph"], ["trace", "fraud", "avg_amt"]])
+def test_graph_and_trace_need_a_valid_config(folder, capsys, command):
+    edit(folder / CURRENCY, "exchange-rates]", "exchange-rate]")
+    assert cli.main(command) == 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert 'Unknown dataset "exchange-rate".' in err

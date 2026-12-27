@@ -1,7 +1,7 @@
 # Configuration: Low-Level Design
 
-**Status:** design agreed 2026-12-27. Part A (loading, `validate`, `serve`) is
-built. Part B (`graph`, `trace`) is not.
+**Status:** design agreed 2026-12-27. Built: loading, `validate`,
+`graph`, `trace`, and `serve`.
 
 This document describes the code that loads and checks Polyidus configuration.
 The file format itself is defined in `polyidus-config-spec.md`. If the two
@@ -59,6 +59,7 @@ src/polyidus/
   core/
     system_map.py         step 5: SystemMap
     trace.py              walks the map backward
+  render.py               turns results into text
   cli.py                  adds validate, graph, trace
 ```
 
@@ -66,6 +67,7 @@ src/polyidus/
 
 ```
 cli ──► config ──► core
+ ├────► render ──► config, core
  └────► triggers ──► config, core
 ```
 
@@ -320,21 +322,68 @@ If the tool is not built, its `auth` method is not mentioned separately.
 `SecretRef` holds a reference such as `env:LOKI_TOKEN`. Its form is checked in step
 3. The value is read only when `read()` is called, which `validate` never does.
 
-### 6.7 `trace.py`
+### 6.7 `core/trace.py`
 
-It returns the route that tracing would follow. It reads no data.
+It returns the route that tracing would follow. It reads no data and prints
+nothing.
 
-1. Start at the feature's dataset and column.
-2. Find the processes that write it. If some list the column in `derives`, follow
-   only those.
-3. From each process, follow the input columns in `derives`. If the column is not
-   listed, follow every input.
-4. Add the input's `covers` to the time already collected. Two steps of 30 and 1
-   days mean searching 31 days back.
-5. Stop at external datasets, at datasets without a writer, and when a route
-   returns to a box it already contains.
+```python
+def step_back(system_map, column) -> tuple[Hop, ...]    # what wrote it, and from what?
+def trace(system_map, start) -> Route                   # repeats step_back to the end
+def upstream(system_map, system) -> frozenset[str]      # boxes that lead to a model
+```
 
-If two routes reach the same box, the longer time is kept.
+**An investigation will use the same `step_back`**, checking real data between steps.
+The route shown to a user and the one an investigation follows then obey the same
+rules. A real investigation stops earlier, where the data looks normal.
+
+`step_back` works on one column:
+
+1. Find the processes that write its dataset. If some list the column in `derives`,
+   keep only those.
+2. For each, return the input columns in `derives`. If the column is not listed,
+   return every input, with "any column".
+
+`trace` repeats this until nothing is left:
+
+- **Time adds up.** `covers` of 30 days and then 1 day means searching 31 days back.
+- **Two routes to one box** keep the longer time. Each branch also keeps its own.
+- **Loops** end where a route returns to a column it already contains. Its time is
+  not added again, or it would grow forever.
+- It records which processes did not say what they use, for the "less certain" notes.
+
+The work grows with the number of boxes, not the number of routes.
+
+### 6.8 `render.py`
+
+It turns results into text and returns it; `cli.py` prints it.
+
+| Function | For |
+|---|---|
+| `problems_as_text`, `files_as_text` | `validate` |
+| `route_as_text` | `trace`: a tree, described below |
+| `route_as_mermaid` | `trace --output`: a diagram with the time on each arrow |
+| `map_as_mermaid` | `graph`: names and arrows only |
+
+**The tree.** Each line is a dataset; below it is what it was made from. The process
+that made it is on the right, so tables and jobs are not mixed:
+
+```
+risk_score
+
+risk-features.risk_score                     made by build-risk
+├─ clean-payments.amount_usd       30 days   made by convert-currency
+│  ├─ raw-payments.amount          31 days   outside source
+│  └─ exchange-rates.rate          31 days   outside source
+└─ customer-profile.usual_amount     1 day   made by build-profile
+   └─ raw-payments.amount          91 days   outside source
+```
+
+- Each branch shows its own time, so a shared dataset can appear with two times.
+- The sources of a shared dataset are listed once, on the branch with the longest
+  time. Other branches say "see NAME above" or "below".
+- `--details` adds the evidence of each box and the "less certain" notes.
+- Consoles that cannot show the tree lines get `|-` instead.
 
 ## 7. Example
 
@@ -364,8 +413,8 @@ ERROR  pipelines/payments/currency.yaml:12  convert-currency.reads
 | Command | Output |
 |---|---|
 | `polyidus validate` | All problems, then the loaded files with their counts |
-| `polyidus graph` | The map as Mermaid, a text format that GitHub shows as a diagram |
-| `polyidus trace SYSTEM FEATURE` | The route from section 6.7 |
+| `polyidus graph` | The map as Mermaid, a text format that GitHub shows as a diagram. `--system` limits it to one model; `--output` writes a UTF-8 file |
+| `polyidus trace SYSTEM FEATURE` | The route from section 6.7 as a tree. `--details` adds evidence; `--output` writes a diagram instead. An unknown name gives a hint |
 
 All accept `--config`, which defaults to `polyidus.yaml`. They exit with 0 on
 success, including when there are warnings, and 1 on errors. `graph` and `trace`
