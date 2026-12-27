@@ -226,5 +226,8 @@ docs/
 .claude/
 CLAUDE.md
 
+# Test ML System
+test_ML_system/
+
 # Local Polyidus database
 polyidus.db*

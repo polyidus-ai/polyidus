@@ -27,7 +27,7 @@ packages = ["src/polyidus"]
 
 [tool.ruff]
 line-length = 100
-extend-exclude = ["test_ML_system"]
+extend-exclude = ["docs", "test_ML_system"]
 
 [tool.ruff.lint]
 extend-select = ["I", "UP", "B"]
