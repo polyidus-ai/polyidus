@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from polyidus.config.models import SubmitterConfig
+from polyidus.settings import SubmitterSettings
 from polyidus.store.sqlite import StoreUnavailable
 
 from .auth import Authenticator, Forbidden, Submitter, Unauthorized
@@ -33,7 +33,7 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
-def create_app(submitters: Mapping[str, SubmitterConfig], service: DriftRunService) -> FastAPI:
+def create_app(submitters: Mapping[str, SubmitterSettings], service: DriftRunService) -> FastAPI:
     app = FastAPI(title="Polyidus")
     app.add_middleware(BodyLimit, max_bytes=MAX_BODY_BYTES)
     authenticator = Authenticator(submitters)

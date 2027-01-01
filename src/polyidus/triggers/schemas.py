@@ -1,4 +1,4 @@
-"""Request and response bodies of the drift-run endpoint (LLD section 10.2)."""
+"""Request and response bodies of the drift-run endpoint (system design, section 5)."""
 
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Self

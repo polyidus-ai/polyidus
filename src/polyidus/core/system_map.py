@@ -1,7 +1,4 @@
-"""The target system as a graph. It exists only if the config had no errors.
-
-It does not know where the information came from, so nothing here mentions YAML.
-"""
+"""The target system as a graph. It does not know where the information came from."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -69,12 +66,8 @@ class SystemMap:
     systems: Mapping[str, System]
 
     def start(self, system: str, feature: str) -> ColumnRef | None:
-        """Where tracing starts. None if the drift tool's feature is not in the config."""
+        """Where tracing starts. None if the map does not have the drift tool's feature."""
         return self.systems[system].features.get(feature)
-
-    def expected_features(self, system: str) -> tuple[str, ...]:
-        """What every drift run for ``system`` should contain."""
-        return tuple(self.systems[system].features)
 
     def writers(self, dataset: str) -> tuple[Process, ...]:
         return tuple(p for p in self.processes.values() if dataset in p.writes)

@@ -73,6 +73,17 @@ class Transaction:
         ).fetchone()
         return datetime.fromisoformat(row["newest"]) if row["newest"] else None
 
+    def previous_features(self, system: str, run_id: str) -> list[str]:
+        """Every feature in the newest other run, including those already missing from it."""
+        rows = self._db.execute(
+            "SELECT feature FROM drift_run_features WHERE drift_run_id ="
+            " (SELECT id FROM drift_runs WHERE system = ? AND run_id != ?"
+            "  AND decision != 'outdated' ORDER BY period_end DESC, id DESC LIMIT 1)"
+            " ORDER BY rowid",
+            (system, run_id),
+        )
+        return [r["feature"] for r in rows]
+
     def open_incidents(self, system: str) -> dict[str, int]:
         """Each feature that is still drifting, and its incident."""
         rows = self._db.execute(

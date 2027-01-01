@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from polyidus.config.models import SubmitterConfig
+from polyidus.settings import SubmitterSettings
 from polyidus.store.sqlite import SqliteStore, StoreUnavailable
 from polyidus.triggers.api import MAX_BODY_BYTES, create_app
 from polyidus.triggers.schemas import DriftRunRequest
@@ -17,9 +17,8 @@ URL = "/v1/drift-runs"
 
 
 SUBMITTERS = {
-    "job": SubmitterConfig.model_validate({"token": "env:CHURN_TOKEN", "systems": ["churn"]})
+    "job": SubmitterSettings.model_validate({"token": "env:CHURN_TOKEN", "systems": ["churn"]})
 }
-EXPECTED = {"churn": (), "fraud": ()}
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +33,7 @@ def store(tmp_path) -> SqliteStore:
 
 @pytest.fixture
 def client(store) -> TestClient:
-    return TestClient(create_app(SUBMITTERS, DriftRunService(store, EXPECTED)))
+    return TestClient(create_app(SUBMITTERS, DriftRunService(store)))
 
 
 def nothing_saved(store: SqliteStore) -> bool:

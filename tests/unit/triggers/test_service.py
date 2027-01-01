@@ -1,20 +1,18 @@
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Barrier
 
 import pytest
 
-from polyidus.config import load
 from polyidus.store.sqlite import SqliteStore, Transaction
 from polyidus.triggers.schemas import DriftRunRequest
 from polyidus.triggers.service import DriftRunService
 
 
 class Harness:
-    def __init__(self, path, expected=()):
+    def __init__(self, path):
         self.path = path
-        self.service = DriftRunService(SqliteStore(path), {"churn": expected, "fraud": ()})
+        self.service = DriftRunService(SqliteStore(path))
 
     def submit(self, run_id: str, day: int, system: str = "churn", **drifted: bool):
         """A run whose data ends on ``day`` January."""
@@ -135,12 +133,41 @@ def test_outdated_run_is_logged_but_changes_nothing(h):
     assert h.query("SELECT count(*) FROM drift_runs") == [(2,)]
 
 
-def test_expected_feature_absent_from_the_report_is_missing(tmp_path):
-    h = Harness(tmp_path / "test.db", expected=["minutes", "device"])
-    assert h.decide("a", 11, minutes=False) == ("investigating", {"device": 1})
-    assert h.query("SELECT outcome FROM drift_run_features WHERE feature = 'device'") == [
-        ("missing",)
+def test_feature_gone_since_the_previous_run_is_missing(h):
+    h.submit("a", 11, minutes=False, device=False)
+    assert h.decide("b", 12, minutes=False) == ("investigating", {"device": 1})
+    assert h.query(
+        "SELECT outcome FROM drift_run_features WHERE drift_run_id = 2 ORDER BY rowid"
+    ) == [
+        ("ok",),
+        ("missing",),
     ]
+    # It stays missing, with no second incident, until it is reported again.
+    assert h.decide("c", 13, minutes=False) == ("attached", {"device": 1})
+    assert h.decide("d", 14, minutes=False, device=False) == ("no_drift", {})
+    assert h.open_incidents() == []
+
+
+def test_first_run_and_new_features_have_nothing_missing(h):
+    assert h.decide("a", 11, minutes=False) == ("no_drift", {})
+    assert h.decide("b", 12, minutes=False, device=False) == ("no_drift", {})
+
+
+def test_correction_is_not_compared_with_the_run_it_corrects(h):
+    h.submit("a", 11, minutes=False)
+    h.submit("b", 12, minutes=False, tset=False)  # a wrong name, then corrected
+    assert h.decide("b", 12, minutes=False, test=False) == ("no_drift", {})
+
+
+def test_outdated_run_is_not_what_the_next_run_is_compared_with(h):
+    h.submit("a", 12, minutes=False)
+    h.submit("old", 5, minutes=False, removed_long_ago=False)
+    assert h.decide("b", 13, minutes=False) == ("no_drift", {})
+
+
+def test_missing_features_of_another_system_are_ignored(h):
+    h.submit("a", 11, system="fraud", amount=False)
+    assert h.decide("b", 12, minutes=False) == ("no_drift", {})
 
 
 def test_runs_arriving_together_create_one_incident(h):
@@ -155,24 +182,6 @@ def test_runs_arriving_together_create_one_incident(h):
         decisions = sorted(pool.map(submit, range(count)))
     assert decisions == ["attached"] * (count - 1) + ["investigating"]
     assert h.query("SELECT count(*) FROM incidents") == [(1,)]
-
-
-def test_m03_m04_m05_features_from_a_config(tmp_path):
-    config = load(Path(__file__).parents[3] / "examples" / "fraud-config" / "polyidus.yaml").config
-    assert config
-    h = Harness(tmp_path / "test.db", config.map.expected_features("fraud"))
-    # The config renames avg_amount_30d, so the drift tool's name is what counts.
-    assert h.decide("a", 11, avg_amt=False, txn_count_1h=False) == ("no_drift", {})
-    assert h.decide("b", 12, avg_amt=False) == ("investigating", {"txn_count_1h": 1})
-    assert h.decide("c", 13, avg_amount_30d=False, txn_count_1h=False)[1] == {"avg_amt": 2}
-
-
-def test_feature_that_is_not_in_the_config_is_still_accepted(tmp_path):
-    h = Harness(tmp_path / "test.db", ["avg_amt"])
-    assert h.decide("a", 11, avg_amt=False, new_feature=True) == (
-        "investigating",
-        {"new_feature": 1},
-    )
 
 
 def test_failure_halfway_saves_nothing_and_a_retry_works(h, monkeypatch):
