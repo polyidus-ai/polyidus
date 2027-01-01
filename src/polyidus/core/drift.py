@@ -1,4 +1,4 @@
-"""What a drift tool reported, in one shape for every tool (LLD section 4)."""
+"""What a drift tool reported, in one shape for every tool (system design, section 5)."""
 
 from datetime import UTC, datetime
 from enum import StrEnum

@@ -4,54 +4,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from polyidus.config import LoadResult
-from polyidus.config.problems import Problem, Severity, Step
 from polyidus.core.system_map import Dataset, Process, SystemMap
 from polyidus.core.trace import ProcessStep, Route, upstream
 
-# --- validate ---
-
-
-def problems_as_text(result: LoadResult) -> str:
-    """Every problem, then a count if the config cannot be used."""
-    lines = []
-    for p in result.problems:
-        label = "ERROR" if p.severity is Severity.ERROR else "WARN "
-        lines.append(f"{label}  {place(p)}  {_printable(p.where)}".rstrip())
-        lines += [f"       {_printable(text)}" for text in (p.message, p.hint) if text]
-        lines.append("")
-    if result.config is None:
-        summary = _count(_number_of(result.problems, Severity.ERROR), "errors")
-        if warnings := _number_of(result.problems, Severity.WARNING):
-            summary += f", {_count(warnings, 'warnings')}"
-        if result.failed_step is not Step.CHECK_TOGETHER:
-            summary += ". Checks between files were skipped; fix this and run again"
-        lines.append(f"{summary}.")
-    return "\n".join(lines)
-
-
-def files_as_text(result: LoadResult) -> str:
-    """What was loaded from where."""
-    width = max(len(f.name) for f in result.files)
-    lines = []
-    for file in result.files:
-        contents = ", ".join(_count(n, section) for section, n in file.contains.items())
-        lines.append(f"{file.kind:<12} {file.name:<{width}}  {contents or 'nothing'}")
-    warnings = _count(len(result.problems), "warnings")
-    return "\n".join([*lines, "", f"The configuration is valid. {warnings}."])
-
-
-def place(p: Problem) -> str:
-    return _printable(f"{p.file}:{p.line}" if p.line else p.file)
-
 
 def _printable(text: str) -> str:
-    """Text from the files could contain codes that control the terminal."""
+    """Names from other systems could contain codes that control the terminal."""
     return "".join(c if c.isprintable() else "?" for c in text)
-
-
-def _number_of(problems: Iterable[Problem], severity: Severity) -> int:
-    return sum(p.severity is severity for p in problems)
 
 
 def _count(n: int, plural: str) -> str:

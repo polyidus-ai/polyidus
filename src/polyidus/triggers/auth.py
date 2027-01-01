@@ -4,8 +4,7 @@ import hmac
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from polyidus.config.models import SubmitterConfig
-from polyidus.config.secrets import SecretError
+from polyidus.settings import SecretError, SubmitterSettings
 
 
 class Unauthorized(Exception):
@@ -28,14 +27,14 @@ class Submitter:
 
 
 class Authenticator:
-    def __init__(self, submitters: Mapping[str, SubmitterConfig]):
+    def __init__(self, submitters: Mapping[str, SubmitterSettings]):
         """Reads the tokens. Raises SecretError if one is missing, or two are the same."""
         by_token: dict[str, Submitter] = {}
-        for name, config in submitters.items():
-            token = config.token.read()
+        for name, submitter in submitters.items():
+            token = submitter.token.read()
             if other := by_token.get(token):
                 raise SecretError(f"submitters {other.name!r} and {name!r} have the same token")
-            by_token[token] = Submitter(name, frozenset(config.systems))
+            by_token[token] = Submitter(name, frozenset(submitter.systems))
         self._submitters = [(token.encode(), s) for token, s in by_token.items()]
 
     def authenticate(self, token: str | None) -> Submitter:

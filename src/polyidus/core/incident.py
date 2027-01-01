@@ -1,4 +1,4 @@
-"""What Polyidus does about a drift run (LLD section 10.2)."""
+"""What Polyidus does about a drift run (system design, section 5)."""
 
 from typing import Literal
 

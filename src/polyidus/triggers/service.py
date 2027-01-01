@@ -3,13 +3,12 @@
 import hashlib
 import json
 import logging
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from polyidus.store.sqlite import SqliteStore
 
 from .decision import Plan, decide, is_outdated
-from .intake import to_drift_run
+from .intake import add_missing, to_drift_run
 from .schemas import DriftRunRequest, DriftRunResponse
 
 logger = logging.getLogger(__name__)
@@ -22,14 +21,12 @@ class SubmitResult:
 
 
 class DriftRunService:
-    def __init__(self, store: SqliteStore, expected_features: Mapping[str, Iterable[str]]):
-        """``expected_features`` is what every drift run should contain, by system."""
+    def __init__(self, store: SqliteStore):
         self._store = store
-        self._expected = expected_features
 
     def submit(self, req: DriftRunRequest) -> SubmitResult:
         # Outside the transaction, so the database is locked only briefly.
-        run = to_drift_run(req, expected=self._expected[req.system])
+        run = to_drift_run(req)
         request = _canonical_json(req)
         content_hash = hashlib.sha256(request.encode()).hexdigest()
 
@@ -48,6 +45,8 @@ class DriftRunService:
             if is_outdated(run, tx.newest_period_end(run.system)):
                 plan = Plan("outdated")
             else:
+                # A feature that was in the previous run and is gone now is a problem too.
+                run = add_missing(run, tx.previous_features(run.system, run.run_id))
                 plan = decide(run, tx.open_incidents(run.system))
 
             revision = previous.revision + 1 if previous else 1

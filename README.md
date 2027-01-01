@@ -60,7 +60,7 @@ TBD
 
 ## Contributing
 
-The project is at the design stage, so feedback on the design docs is the most useful contribution right now. A `CONTRIBUTING.md` will be added with the first code.
+The project is at an early stage, so feedback on the design is the most useful contribution right now. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to make a change.
 
 ## License
 

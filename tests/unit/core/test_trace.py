@@ -1,22 +1,11 @@
-"""Routes. The IDs are those in the test case document."""
+"""Routes back from a drifted column."""
 
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 
-from polyidus.config import load
 from polyidus.core.system_map import ColumnRef, Dataset, Process, System, SystemMap
 from polyidus.core.trace import Route, step_back, trace, upstream
-
-EXAMPLE = Path(__file__).parents[3] / "examples" / "fraud-config" / "polyidus.yaml"
-
-
-@pytest.fixture(scope="module")
-def fraud() -> SystemMap:
-    config = load(EXAMPLE).config
-    assert config
-    return config.map
 
 
 def column(text: str) -> ColumnRef:
@@ -34,7 +23,7 @@ def make_map(*processes: Process, features: tuple[str, ...] = ()) -> SystemMap:
     )
 
 
-def process(name: str, reads: str, writes: str, derives=None, **days: int) -> Process:
+def process(name: str, reads: str, writes: str, derives=None, **days: float) -> Process:
     return Process(
         name,
         reads=tuple(reads.split()),
@@ -46,12 +35,52 @@ def process(name: str, reads: str, writes: str, derives=None, **days: int) -> Pr
     )
 
 
+@pytest.fixture(scope="module")
+def fraud() -> SystemMap:
+    """The pipeline used as the example in the system design, in full."""
+    offline, online = "user-features-offline", "user-features-online"
+    return make_map(
+        process("payments-service", "", "transactions"),
+        process("cdc", "transactions", "txn-events"),
+        process("land-events", "txn-events", "raw-transactions"),
+        process(
+            "convert-currency",
+            "raw-transactions exchange-rates",
+            "clean-transactions",
+            {
+                "clean-transactions.amount_usd": "raw-transactions.amount"
+                " raw-transactions.currency exchange-rates.currency exchange-rates.rate"
+            },
+        ),
+        process(
+            "build-features",
+            "clean-transactions",
+            offline,
+            {f"{offline}.avg_amount_30d": "clean-transactions.amount_usd"},
+            **{"clean-transactions": 30},
+        ),
+        process(
+            "materialize",
+            offline,
+            online,
+            {f"{online}.avg_amount_30d": f"{offline}.avg_amount_30d"},
+        ),
+        process(
+            "stream-features",
+            "txn-events",
+            online,
+            {f"{online}.txn_count_1h": "txn-events.user_id"},
+            **{"txn-events": 1 / 24},
+        ),
+    )
+
+
 def summary(route: Route) -> dict[str, tuple[tuple[str, ...] | None, int]]:
     """Each dataset's columns, and its reach in days."""
     return {name: (s.columns, s.reach.days) for name, s in route.datasets.items()}
 
 
-def test_t01_t02_batch_feature(fraud):
+def test_batch_feature(fraud):
     route = trace(fraud, column("user-features-offline.avg_amount_30d"))
     assert list(summary(route).items()) == [
         ("user-features-offline", (("avg_amount_30d",), 0)),
@@ -66,7 +95,7 @@ def test_t01_t02_batch_feature(fraud):
     assert route.latest_only == ("convert-currency", "land-events", "cdc")
 
 
-def test_t03_streaming_feature_does_not_visit_other_writers(fraud):
+def test_streaming_feature_does_not_visit_other_writers(fraud):
     route = trace(fraud, column("user-features-online.txn_count_1h"))
     assert route.boxes == {
         "user-features-online",
@@ -85,7 +114,7 @@ def test_copied_feature_goes_through_the_copy(fraud):
     assert "stream-features" not in route.boxes
 
 
-def test_t04_without_derives_every_input_is_followed():
+def test_without_derives_every_input_is_followed():
     route = trace(make_map(process("p", "a b", "out")), column("out.x"))
     assert summary(route) == {"out": (("x",), 0), "a": (None, 0), "b": (None, 0)}
     assert route.every_input == ("p",)
@@ -97,7 +126,7 @@ def test_every_writer_is_followed_if_none_lists_the_column():
     assert set(trace(system_map, column("out.y")).datasets) == {"out", "a"}
 
 
-def test_t05_periods_add_up_for_each_input():
+def test_periods_add_up_for_each_input():
     system_map = make_map(
         process("build", "clean", "features", clean=30),
         process("convert", "raw rates", "clean", raw=1),
@@ -112,7 +141,7 @@ def test_t05_periods_add_up_for_each_input():
     assert route.latest_only == ("convert",)
 
 
-def test_t06_process_that_reads_its_own_output():
+def test_process_that_reads_its_own_output():
     system_map = make_map(process("p", "new total", "total", new=1, total=1))
     route = trace(system_map, column("total.x"))
     assert set(route.datasets) == {"total", "new"}
@@ -138,7 +167,7 @@ def test_column_made_from_another_column_of_the_same_table():
 
 
 @pytest.mark.parametrize("order", [1, -1])
-def test_t07_two_routes_keep_the_longer_period(order):
+def test_two_routes_keep_the_longer_period(order):
     processes = [
         process("join", "short long", "out"),
         process("s", "source", "short", source=1),
